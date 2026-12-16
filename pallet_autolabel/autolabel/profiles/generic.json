@@ -1,0 +1,12 @@
+{
+  "name": "generic",
+  "description": "Mẫu cho vật thể khác (không phải pallet): tắt các luật riêng của pallet (màu, dò chân); box + keypoint học hoàn toàn từ ảnh đã duyệt. Sửa 'prompt' và 'classes' cho vật thể của bạn.",
+  "extends": "pallet",
+  "detector": {"prompt": "box"},
+  "legs": false,
+  "classes": {
+    "categories": [{"id": 0, "name": "object", "supercategory": "none"}],
+    "kp_cat_id": null
+  },
+  "template": []
+}

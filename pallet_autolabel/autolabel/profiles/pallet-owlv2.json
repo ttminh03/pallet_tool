@@ -1,0 +1,6 @@
+{
+  "name": "pallet-owlv2",
+  "description": "Như 'pallet' nhưng detector OWLv2 (Google, Apache 2.0) — thử khi Grounding DINO bắt kém ở bối cảnh mới",
+  "extends": "pallet",
+  "detector": {"type": "owlv2", "model": "google/owlv2-base-patch16-ensemble", "prompt": "a pallet", "det_thr": 0.10}
+}

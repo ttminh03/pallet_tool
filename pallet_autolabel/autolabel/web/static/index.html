@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Pallet label</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.4 system-ui, sans-serif; background: #1e1f22; color: #ddd; height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: #2b2d31; border-bottom: 1px solid #3a3c41; flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; color: #fff; }
+  button, select, label.btn { background: #3a3d44; color: #eee; border: 1px solid #50535b; border-radius: 5px; padding: 5px 10px; font: inherit; cursor: pointer; }
+  button:hover, label.btn:hover { background: #474a52; }
+  button.primary { background: #2f6f3e; border-color: #3d8a50; }
+  button.primary:hover { background: #378048; }
+  button:disabled { opacity: .5; cursor: default; }
+  .grp { display: flex; gap: 6px; align-items: center; padding-right: 10px; border-right: 1px solid #3a3c41; }
+  #stats { margin-left: auto; color: #aaa; }
+  #prog { color: #f0c36d; min-width: 200px; }
+  main { flex: 1; display: flex; min-height: 0; }
+  aside { width: 330px; display: flex; flex-direction: column; border-right: 1px solid #3a3c41; background: #232428; }
+  .tabs { display: flex; }
+  .tabs button { flex: 1; border-radius: 0; border: 0; border-bottom: 2px solid transparent; background: none; padding: 8px 2px; }
+  .tabs button.on { border-bottom-color: #5b9cf5; color: #fff; }
+  #list { flex: 1; overflow-y: auto; }
+  .it { padding: 6px 10px; border-bottom: 1px solid #2e3035; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
+  .it:hover { background: #2c2e33; }
+  .it.cur { background: #2d3b52; }
+  .it .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .it .rs { grid-column: 1 / 3; color: #999; font-size: 11px; display: flex; gap: 6px; align-items: center; }
+  .bar { flex: 0 0 70px; height: 6px; background: #444; border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; }
+  .chip { font-size: 11px; padding: 0 6px; border-radius: 8px; }
+  .s-manual { background: #2f6f3e; } .s-auto { background: #7a5a1c; } .s-none { background: #555; }
+  #stage { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #wrap { flex: 1; position: relative; overflow: hidden; background: #111; }
+  canvas { position: absolute; inset: 0; }
+  .tool { display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: #2b2d31; border-top: 1px solid #3a3c41; flex-wrap: wrap; }
+  #cur { font-weight: 600; color: #fff; }
+  #info { color: #aaa; }
+  .help { color: #888; font-size: 11.5px; margin-left: auto; }
+  kbd { background: #3a3d44; border-radius: 3px; padding: 0 4px; font-size: 11px; }
+  #empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #777; font-size: 15px; text-align: center; padding: 40px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pallet label</h1>
+  <div class="grp">
+    <label class="btn" title="Ảnh lẻ, video (.mp4 .avi .mov .mkv) hoặc zip (zip export COCO của Roboflow thì nhập luôn nhãn)">Tải ảnh / video / zip<input id="file" type="file" multiple accept=".png,.jpg,.jpeg,.bmp,.webp,.zip,.json,.mp4,.avi,.mov,.mkv" hidden></label>
+    <label class="btn" title="Chọn cả thư mục dữ liệu thô (ảnh + video bên trong, kể cả thư mục con)">Tải thư mục<input id="dir" type="file" webkitdirectory multiple hidden></label>
+    <label title="Video: cứ N frame lấy 1 ảnh">video 1/<input id="vevery" type="number" value="10" min="1" style="width:48px"> frame</label>
+    <select id="lblStatus" title="Nhãn có sẵn trong zip (export COCO) được nhập với trạng thái nào">
+      <option value="manual">nhãn trong zip = đã duyệt</option>
+      <option value="auto">nhãn trong zip = gợi ý</option>
+    </select>
+  </div>
+  <div class="grp">
+    <button id="btnBuild" title="Học từ ảnh đã duyệt 1 lần, lưu thành model; tự động đánh nhãn sẽ dùng model này, không đọc lại ảnh duyệt">Build model</button>
+    <span id="modelInfo" style="font-size:12px"></span>
+    <button id="btnAuto" class="primary">Tự động đánh nhãn</button>
+    <button id="btnTrack" title="Không cần GPU, vài giây: ảnh kém tự tin lấy nhãn từ frame tốt / đã duyệt gần nhất trong cùng video">Bám theo video</button>
+    <button id="btnStop" style="display:none">Dừng</button>
+    <label title="Bỏ chọn: gán lại cả ảnh tự động cũ bằng mẫu mới"><input id="onlyNew" type="checkbox"> chỉ ảnh chưa có nhãn</label>
+    <span id="prog"></span>
+  </div>
+  <div class="grp">
+    <button id="btnReset" title="Xoá mọi nhãn tự động, giữ ảnh đã duyệt (có sao lưu)">Xoá nhãn tự động</button>
+    <button id="btnResetAll" title="Xoá toàn bộ ảnh + nhãn để làm bộ dữ liệu khác (chuyển vào thùng rác webapp_data/trash)" style="border-color:#a33">Xoá toàn bộ dữ liệu</button>
+  </div>
+  <div class="grp">
+    <button id="btnExpAll" title="Ảnh đã duyệt + ảnh tự động">Xuất Roboflow (tất cả)</button>
+    <button id="btnExpMan" title="Chỉ ảnh đã duyệt">Xuất (đã duyệt)</button>
+  </div>
+  <span id="stats"></span>
+</header>
+<main>
+  <aside>
+    <div class="tabs">
+      <button data-f="auto" class="on">Cần duyệt</button>
+      <button data-f="none">Chưa nhãn</button>
+      <button data-f="manual">Đã duyệt</button>
+      <button data-f="all">Tất cả</button>
+    </div>
+    <button id="btnSort" style="border-radius:0;border-left:0;border-right:0"></button>
+    <div id="list"></div>
+  </aside>
+  <section id="stage">
+    <div id="wrap"><canvas id="cv"></canvas><div id="empty">Tải ảnh lên (ảnh lẻ hoặc zip export COCO của Roboflow).<br>
+      Sửa tay vài ảnh rồi bấm <b>Lưu &amp; duyệt</b>, sau đó <b>Tự động đánh nhãn</b>.</div></div>
+    <div class="tool">
+      <button id="prev">◀</button><button id="next">▶</button>
+      <span id="cur"></span><span id="info"></span>
+      <button id="btnSave" class="primary">Lưu &amp; duyệt (S)</button>
+      <button id="btnDel">Xoá box chọn (Del)</button>
+      <button id="btnNone">Không có pallet</button>
+      <button id="btnRmImg" title="Chuyển ảnh vào thùng rác (webapp_data/trash)">Xoá ảnh này</button>
+      <button id="btnRmVid" title="Xoá mọi frame cùng video với ảnh này">Xoá cả video này</button>
+      <button id="btnFit">Zoom pallet / toàn ảnh (F)</button>
+      <span class="help">Kéo vùng trống: vẽ box mới · kéo điểm/cạnh/góc để sửa · kéo trong box: dời cả nhãn ·
+        chuột phải vào điểm: ẩn/hiện (bị che) · lăn chuột: zoom · giữ <kbd>Space</kbd>/chuột giữa: kéo ảnh ·
+        <kbd>A</kbd>/<kbd>D</kbd>: ảnh trước/sau</span>
+    </div>
+  </section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const api = (u, o) => fetch(u, o).then(async r => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText); return r; });
+let META = { keypoints: [], skeleton: [], template: [] };
+let SORT_DESC = localStorage.getItem('sortDesc') !== '0';  // mặc định: tự tin cao -> thấp
+let ITEMS = [], FILTER = 'auto', CUR = null, REC = null, IMG = null, DIRTY = false;
+let view = { s: 1, ox: 0, oy: 0 }, zoomed = true, sel = -1, drag = null, space = false;
+const cv = $('#cv'), ctx = cv.getContext('2d'), wrap = $('#wrap');
+
+// ---------------------------------------------------------------- danh sách
+const REASON = { tilt_or_low_score: 'nghiêng / điểm thấp', low_similarity: 'không giống mẫu', no_candidate: 'không thấy pallet',
+  legs_not_found: 'không dò được chân pallet', imported: 'nhập từ zip', bad_geometry: 'hình học bất thường' };
+const R = r => REASON[r] || r;
+function confColor(c) { return c == null ? '#666' : c < .4 ? '#d9534f' : c < .7 ? '#f0ad4e' : '#5cb85c'; }
+function sorted() {
+  let a = ITEMS.filter(i => FILTER === 'all' || i.status === FILTER);
+  const k = { auto: 0, none: 1, manual: 2 };
+  // theo độ tự tin (giảm dần hoặc tăng dần, nút đảo ở đầu danh sách); trong "Tất cả": cần duyệt -> chưa nhãn -> đã duyệt
+  const sg = SORT_DESC ? -1 : 1;
+  return a.sort((x, y) => (k[x.status] - k[y.status]) || sg * ((x.conf ?? -1) - (y.conf ?? -1)) || x.name.localeCompare(y.name));
+}
+function renderList() {
+  const L = sorted();
+  $('#list').innerHTML = L.map(i => `<div class="it ${i.name === CUR ? 'cur' : ''}" data-n="${i.name}">
+      <span class="nm">${i.name}</span><span class="chip s-${i.status}">${{ manual: 'đã duyệt', auto: 'tự động', none: 'chưa nhãn' }[i.status]}</span>
+      <span class="rs">${i.status === 'auto' ? `<span class="bar"><i style="width:${(i.conf || 0) * 100}%;background:${confColor(i.conf)}"></i></span>${(i.conf ?? 0).toFixed(2)}` : ''}
+      ${i.n} box ${i.reason ? '· ' + R(i.reason) : ''}</span></div>`).join('') || '<div style="padding:12px;color:#777">Trống</div>';
+  const c = $('#list .cur'); if (c) c.scrollIntoView({ block: 'nearest' });
+}
+async function loadModelInfo() {
+  const m = await (await api('/api/model')).json(); const el = $('#modelInfo');
+  if (!m.exists) { el.textContent = 'chưa có model'; el.style.color = '#f0ad4e'; return; }
+  el.textContent = `[${m.profile}] model: ${m.n_images} ảnh duyệt, ${m.built_at.slice(5, 16)}` +
+    (m.mismatch ? ' — KHÁC embedder của profile, build lại' : m.stale ? ' — CŨ, nên build lại' : '');
+  el.style.color = (m.stale || m.mismatch) ? '#f0ad4e' : '#8fd18f';
+  el.title = m.stale ? `Hiện có ${m.n_manual} ảnh duyệt, đã thay đổi sau khi build` : 'Model khớp với ảnh đã duyệt';
+}
+async function loadList() {
+  loadModelInfo();
+  ITEMS = await (await api('/api/images')).json();
+  const s = await (await api('/api/stats')).json();
+  $('#stats').textContent = `${ITEMS.length} ảnh · đã duyệt ${s.manual} · tự động ${s.auto} · chưa nhãn ${s.none}`;
+  $('#empty').style.display = ITEMS.length ? 'none' : 'flex';
+  renderList();
+}
+function updSort() { $('#btnSort').textContent = SORT_DESC ? 'Tự tin: cao → thấp ▼ (bấm để đảo)' : 'Tự tin: thấp → cao ▲ (bấm để đảo)'; }
+$('#btnSort').onclick = () => { SORT_DESC = !SORT_DESC; localStorage.setItem('sortDesc', SORT_DESC ? '1' : '0'); updSort(); renderList(); };
+updSort();
+$('#list').onclick = e => { const it = e.target.closest('.it'); if (it) openImg(it.dataset.n); };
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  FILTER = b.dataset.f; renderList();
+});
+
+// ---------------------------------------------------------------- mở / lưu ảnh
+async function openImg(name) {
+  if (DIRTY && REC) await save(REC.status === 'manual' ? 'manual' : 'auto', false);  // không mất chỉnh sửa
+  CUR = name; sel = -1;
+  REC = await (await api('/api/labels/' + encodeURIComponent(name))).json();
+  IMG = await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.src = '/api/image/' + encodeURIComponent(name); });
+  DIRTY = false; zoomed = true; fit(); renderList(); updInfo();
+}
+function updInfo() {
+  $('#cur').textContent = CUR || '';
+  $('#info').textContent = REC ? `${({ manual: 'đã duyệt', auto: 'tự động', none: 'chưa nhãn' })[REC.status]}${REC.conf != null ? ' · tự tin ' + REC.conf.toFixed(2) : ''}${REC.reason ? ' · ' + R(REC.reason) : ''}${DIRTY ? ' · *chưa lưu' : ''}` : '';
+}
+async function save(status, advance) {
+  if (!REC) return;
+  await api('/api/labels/' + encodeURIComponent(CUR), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ anns: REC.anns, status }) });
+  REC.status = status; DIRTY = false;
+  const it = ITEMS.find(i => i.name === CUR); if (it) { it.status = status; it.n = REC.anns.length; if (status === 'manual') { it.conf = null; it.reason = ''; } }
+  if (advance) {  // sang ảnh kém tự tin tiếp theo trong danh sách đang xem
+    const L = sorted(); const nx = L.find(i => i.name !== CUR && i.status !== 'manual') || null;
+    if (nx) return openImg(nx.name);
+  }
+  renderList(); updInfo(); draw(); loadList();
+}
+function step(d) { const L = sorted(); let i = L.findIndex(x => x.name === CUR); i = Math.max(0, Math.min(L.length - 1, i + d)); if (L[i]) openImg(L[i].name); }
+$('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1);
+$('#btnSave').onclick = () => save('manual', true);
+$('#btnDel').onclick = delSel;
+$('#btnNone').onclick = () => { if (REC) { REC.anns = []; save('manual', true); } };
+$('#btnFit').onclick = () => { zoomed = !zoomed; fit(); };
+function delSel() { if (REC && sel >= 0) { REC.anns.splice(sel, 1); sel = -1; DIRTY = true; draw(); updInfo(); } }
+
+// ---------------------------------------------------------------- vẽ
+function resize() { cv.width = wrap.clientWidth; cv.height = wrap.clientHeight; fit(); }
+window.addEventListener('resize', resize);
+function fit() {
+  if (!IMG) return draw();
+  let x1 = 0, y1 = 0, x2 = IMG.width, y2 = IMG.height;
+  if (zoomed && REC && REC.anns.length) {  // zoom vào vùng pallet, lề rộng để thấy ngữ cảnh
+    x1 = Math.min(...REC.anns.map(a => a.bbox[0])); y1 = Math.min(...REC.anns.map(a => a.bbox[1]));
+    x2 = Math.max(...REC.anns.map(a => a.bbox[2])); y2 = Math.max(...REC.anns.map(a => a.bbox[3]));
+    const mx = (x2 - x1) * .35 + 40, my = (y2 - y1) * .8 + 60; x1 -= mx; x2 += mx; y1 -= my; y2 += my;
+  }
+  view.s = Math.min(cv.width / (x2 - x1), cv.height / (y2 - y1));
+  view.ox = (cv.width - (x2 - x1) * view.s) / 2 - x1 * view.s;
+  view.oy = (cv.height - (y2 - y1) * view.s) / 2 - y1 * view.s;
+  draw();
+}
+const S = (x, y) => [x * view.s + view.ox, y * view.s + view.oy];           // ảnh -> màn hình
+const I = (x, y) => [(x - view.ox) / view.s, (y - view.oy) / view.s];       // màn hình -> ảnh
+function draw() {
+  ctx.fillStyle = '#111'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (!IMG) return;
+  ctx.imageSmoothingEnabled = view.s < 2;
+  ctx.drawImage(IMG, view.ox, view.oy, IMG.width * view.s, IMG.height * view.s);
+  REC.anns.forEach((a, ai) => {
+    const on = ai === sel;
+    const [x1, y1] = S(a.bbox[0], a.bbox[1]), [x2, y2] = S(a.bbox[2], a.bbox[3]);
+    ctx.lineWidth = on ? 2 : 1.5; ctx.strokeStyle = on ? '#ffd23f' : '#3ddc84';
+    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+    if (on) { ctx.fillStyle = '#ffd23f'; for (const [hx, hy] of handles(a)) { const [sx, sy] = S(hx, hy); ctx.fillRect(sx - 4, sy - 4, 8, 8); } }
+    const k = a.kps || [];
+    ctx.strokeStyle = '#4fd1ff'; ctx.lineWidth = 1.5;
+    for (const [i, j] of META.skeleton) {
+      if (!k[i - 1] || !k[j - 1]) continue;
+      const p = S(k[i - 1][0], k[i - 1][1]), q = S(k[j - 1][0], k[j - 1][1]);
+      ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke();
+    }
+    k.forEach(([x, y, v], i) => {
+      const [sx, sy] = S(x, y);
+      ctx.beginPath(); ctx.arc(sx, sy, 5, 0, 7);
+      if (v === 2) { ctx.fillStyle = '#ff3b3b'; ctx.fill(); } else { ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 2; ctx.stroke(); }
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 12px system-ui'; ctx.fillText(META.keypoints[i] ? i : i, sx + 7, sy - 6);
+    });
+  });
+  if (drag && drag.kind === 'new') {
+    const [x1, y1] = S(drag.x0, drag.y0), [x2, y2] = S(drag.x, drag.y);
+    ctx.setLineDash([5, 4]); ctx.strokeStyle = '#ffd23f'; ctx.strokeRect(x1, y1, x2 - x1, y2 - y1); ctx.setLineDash([]);
+  }
+}
+function handles(a) {
+  const [x1, y1, x2, y2] = a.bbox, mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+  return [[x1, y1], [mx, y1], [x2, y1], [x2, my], [x2, y2], [mx, y2], [x1, y2], [x1, my]];
+}
+
+// ---------------------------------------------------------------- tương tác chuột
+function hit(mx, my) {
+  if (!REC) return null;
+  const order = REC.anns.map((_, i) => i); if (sel >= 0) { order.splice(sel, 1); order.unshift(sel); }
+  for (const ai of order) {  // ưu tiên: điểm -> tay nắm (box đang chọn) -> trong box
+    const a = REC.anns[ai];
+    for (let i = 0; i < (a.kps || []).length; i++) { const [sx, sy] = S(a.kps[i][0], a.kps[i][1]); if (Math.hypot(sx - mx, sy - my) < 8) return { kind: 'kp', ai, i }; }
+  }
+  if (sel >= 0) { const hs = handles(REC.anns[sel]); for (let h = 0; h < 8; h++) { const [sx, sy] = S(...hs[h]); if (Math.abs(sx - mx) < 7 && Math.abs(sy - my) < 7) return { kind: 'h', ai: sel, h }; } }
+  for (const ai of order) { const [x1, y1, x2, y2] = REC.anns[ai].bbox; const [ix, iy] = I(mx, my); if (ix > x1 && ix < x2 && iy > y1 && iy < y2) return { kind: 'move', ai }; }
+  return null;
+}
+cv.addEventListener('contextmenu', e => {
+  e.preventDefault(); const r = cv.getBoundingClientRect(); const h = hit(e.clientX - r.left, e.clientY - r.top);
+  if (h && h.kind === 'kp') { const k = REC.anns[h.ai].kps[h.i]; k[2] = k[2] === 2 ? 1 : 2; DIRTY = true; draw(); updInfo(); }
+});
+cv.addEventListener('mousedown', e => {
+  if (!IMG) return;
+  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, [ix, iy] = I(mx, my);
+  if (e.button === 1 || (e.button === 0 && space)) { drag = { kind: 'pan', mx, my, ox: view.ox, oy: view.oy }; e.preventDefault(); return; }
+  if (e.button !== 0) return;
+  const h = hit(mx, my);
+  if (!h) { sel = -1; drag = { kind: 'new', x0: ix, y0: iy, x: ix, y: iy }; draw(); return; }
+  sel = h.ai; const a = REC.anns[h.ai];
+  drag = { ...h, ix, iy, bbox: [...a.bbox], kps: (a.kps || []).map(k => [...k]) };
+  draw();
+});
+window.addEventListener('mousemove', e => {
+  if (!drag) return;
+  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, [ix, iy] = I(mx, my);
+  if (drag.kind === 'pan') { view.ox = drag.ox + mx - drag.mx; view.oy = drag.oy + my - drag.my; return draw(); }
+  if (drag.kind === 'new') { drag.x = ix; drag.y = iy; return draw(); }
+  const a = REC.anns[drag.ai], dx = ix - drag.ix, dy = iy - drag.iy;
+  if (drag.kind === 'kp') { a.kps[drag.i][0] = drag.kps[drag.i][0] + dx; a.kps[drag.i][1] = drag.kps[drag.i][1] + dy; }
+  else if (drag.kind === 'move') {
+    a.bbox = [drag.bbox[0] + dx, drag.bbox[1] + dy, drag.bbox[2] + dx, drag.bbox[3] + dy];
+    a.kps = drag.kps.map(([x, y, v]) => [x + dx, y + dy, v]);
+  } else if (drag.kind === 'h') {  // kéo cạnh/góc: chỉ đổi box, điểm giữ nguyên
+    const b = [...drag.bbox], h = drag.h;
+    if ([0, 6, 7].includes(h)) b[0] += dx; if ([2, 3, 4].includes(h)) b[2] += dx;
+    if ([0, 1, 2].includes(h)) b[1] += dy; if ([4, 5, 6].includes(h)) b[3] += dy;
+    a.bbox = b;
+  }
+  DIRTY = true; draw();
+});
+window.addEventListener('mouseup', () => {
+  if (drag && drag.kind === 'new') {
+    const x1 = Math.min(drag.x0, drag.x), x2 = Math.max(drag.x0, drag.x), y1 = Math.min(drag.y0, drag.y), y2 = Math.max(drag.y0, drag.y);
+    if (x2 - x1 > 6 && y2 - y1 > 4) {  // box mới: đặt sẵn điểm theo template học từ ảnh đã duyệt
+      const kps = (META.template || []).map(([u, v]) => [x1 + u * (x2 - x1), y1 + v * (y2 - y1), 2]);
+      REC.anns.push({ bbox: [x1, y1, x2, y2], kps }); sel = REC.anns.length - 1; DIRTY = true;
+    }
+  } else if (drag && drag.kind === 'h') {
+    const b = REC.anns[drag.ai].bbox; REC.anns[drag.ai].bbox = [Math.min(b[0], b[2]), Math.min(b[1], b[3]), Math.max(b[0], b[2]), Math.max(b[1], b[3])];
+  }
+  drag = null; draw(); updInfo();
+});
+cv.addEventListener('wheel', e => {
+  e.preventDefault(); const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const [ix, iy] = I(mx, my), f = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  view.s *= f; view.ox = mx - ix * view.s; view.oy = my - iy * view.s; draw();
+}, { passive: false });
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space') { space = true; e.preventDefault(); }
+  else if (e.key === 's' || e.key === 'S' || e.key === 'Enter') save('manual', true);
+  else if (e.key === 'Delete' || e.key === 'Backspace') delSel();
+  else if (e.key === 'a' || e.key === 'ArrowLeft') step(-1);
+  else if (e.key === 'd' || e.key === 'ArrowRight') step(1);
+  else if (e.key === 'f' || e.key === 'F') { zoomed = !zoomed; fit(); }
+});
+window.addEventListener('keyup', e => { if (e.code === 'Space') space = false; });
+
+// ---------------------------------------------------------------- upload / tự động / xuất
+const OK_EXT = /\.(png|jpe?g|bmp|webp|zip|json|mp4|avi|mov|mkv)$/i;
+async function upload(e) {
+  const fs = [...e.target.files].filter(f => OK_EXT.test(f.name)); e.target.value = '';
+  if (!fs.length) { $('#prog').textContent = 'Không có file ảnh / video / zip nào'; return; }
+  let tot = { images: 0, labels: 0, videos: 0 };
+  // gửi theo lô ~50 file để thư mục lớn không làm một request quá nặng
+  for (let i = 0; i < fs.length; i += 50) {
+    const fd = new FormData(); fs.slice(i, i + 50).forEach(f => fd.append('files', f, f.name));
+    fd.append('label_status', $('#lblStatus').value); fd.append('video_every', $('#vevery').value || 10);
+    $('#prog').textContent = `Đang tải ${Math.min(i + 50, fs.length)}/${fs.length} file...`;
+    try { const r = await (await api('/api/upload', { method: 'POST', body: fd })).json(); for (const k in tot) tot[k] += r[k] || 0; }
+    catch (err) { $('#prog').textContent = 'Lỗi tải lên: ' + err.message; return; }
+  }
+  $('#prog').textContent = `Đã thêm ${tot.images} ảnh${tot.videos ? ` (từ ${tot.videos} video)` : ''}, nhập ${tot.labels} nhãn`;
+  META = await (await api('/api/meta')).json(); loadList();
+}
+$('#file').onchange = upload; $('#dir').onchange = upload;
+async function removeImgs(names, what) {
+  if (!names.length || !confirm(`Xoá ${what} (${names.length} ảnh)? Ảnh + nhãn được chuyển vào thùng rác webapp_data/trash.`)) return;
+  const L = sorted(); const idx = L.findIndex(x => x.name === CUR);
+  const nx = L.slice(idx + 1).concat(L.slice(0, idx).reverse()).find(x => !names.includes(x.name));
+  try {
+    const r = await (await api('/api/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ names }) })).json();
+    $('#prog').textContent = `Đã xoá ${r.deleted} ảnh (thùng rác: ${r.trash})`;
+  } catch (err) { $('#prog').textContent = err.message; return; }
+  DIRTY = false; REC = null; IMG = null; CUR = null; draw(); await loadList();
+  if (nx) openImg(nx.name); else updInfo();
+}
+const vidOf = n => (n.match(/^(.*)_(\d+)\.\w+$/) || [])[1];
+$('#btnRmImg').onclick = () => CUR && removeImgs([CUR], 'ảnh ' + CUR);
+$('#btnRmVid').onclick = () => {
+  if (!CUR) return; const v = vidOf(CUR);
+  if (!v) return removeImgs([CUR], 'ảnh ' + CUR);
+  removeImgs(ITEMS.filter(i => vidOf(i.name) === v).map(i => i.name), `cả video ${v}`);
+};
+let poll = null;
+$('#btnAuto').onclick = async () => {
+  if (DIRTY) await save(REC.status === 'manual' ? 'manual' : 'auto', false);
+  try { await api('/api/autolabel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ only_unlabeled: $('#onlyNew').checked }) }); }
+  catch (err) { $('#prog').textContent = err.message; return; }
+  watchAuto();
+};
+function watchAuto() {
+  clearInterval(poll); let tick = 0;
+  poll = setInterval(async () => {
+    const s = await (await api('/api/autolabel')).json();
+    $('#btnAuto').disabled = s.running; $('#btnTrack').disabled = s.running; $('#btnBuild').disabled = s.running; $('#btnStop').style.display = s.running ? '' : 'none';
+    $('#prog').textContent = s.error ? 'Lỗi: ' + s.error : `${s.msg}${s.total ? ` ${s.done}/${s.total}` : ''}`;
+    if (++tick % 4 === 0 || !s.running) loadList();
+    if (!s.running) { clearInterval(poll); META = await (await api('/api/meta')).json(); if (CUR) openImg(CUR); }
+  }, 1500);
+}
+$('#btnBuild').onclick = async () => {
+  if (DIRTY) await save(REC.status === 'manual' ? 'manual' : 'auto', false);
+  try { await api('/api/autolabel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ build_only: true }) }); }
+  catch (err) { $('#prog').textContent = err.message; return; }
+  watchAuto();
+};
+$('#btnTrack').onclick = async () => {
+  if (DIRTY) await save(REC.status === 'manual' ? 'manual' : 'auto', false);
+  try { await api('/api/autolabel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track_only: true }) }); }
+  catch (err) { $('#prog').textContent = err.message; return; }
+  watchAuto();
+};
+$('#btnStop').onclick = () => api('/api/autolabel/stop', { method: 'POST' });
+$('#btnReset').onclick = async () => {
+  if (!confirm('Xoá toàn bộ nhãn TỰ ĐỘNG (giữ ảnh đã duyệt)? File labels.json được sao lưu trước.')) return;
+  try { const r = await (await api('/api/reset_auto', { method: 'POST' })).json(); $('#prog').textContent = `Đã xoá ${r.cleared} nhãn tự động (sao lưu: ${r.backup})`; }
+  catch (err) { $('#prog').textContent = err.message; }
+  await loadList(); if (CUR) openImg(CUR);
+};
+$('#btnResetAll').onclick = async () => {
+  const s = await (await api('/api/stats')).json();
+  const ans = prompt(`XOÁ TOÀN BỘ ${ITEMS.length} ảnh (kể cả ${s.manual} ảnh đã duyệt) và nhãn để làm bộ dữ liệu khác?\n` +
+    `Dữ liệu được chuyển vào thùng rác webapp_data/trash/ (khôi phục bằng tay).\nGõ XOA để xác nhận:`);
+  if (ans !== 'XOA') { $('#prog').textContent = 'Đã huỷ xoá toàn bộ'; return; }
+  try {
+    const r = await (await api('/api/reset_all', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'XOA' }) })).json();
+    $('#prog').textContent = `Đã xoá ${r.deleted} ảnh (thùng rác: ${r.trash}). Tải bộ dữ liệu mới lên.`;
+  } catch (err) { $('#prog').textContent = err.message; return; }
+  DIRTY = false; REC = null; IMG = null; CUR = null; draw(); updInfo();
+  META = await (await api('/api/meta')).json(); await loadList();
+};
+const exp = w => { window.location = '/api/export?which=' + w; };
+$('#btnExpAll').onclick = () => exp('all'); $('#btnExpMan').onclick = () => exp('manual');
+
+(async () => {
+  META = await (await api('/api/meta')).json(); resize(); await loadList();
+  const s = await (await api('/api/autolabel')).json(); if (s.running) watchAuto();
+  const L = sorted(); if (L[0]) openImg(L[0].name);
+})();
+</script>
+</body>
+</html>

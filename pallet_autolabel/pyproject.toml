@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "autolabel"
+version = "0.2.0"
+description = "Tự động đánh nhãn box + keypoint (pallet...) cho Roboflow, kèm webapp sửa nhãn"
+readme = "README.md"
+requires-python = ">=3.10"
+# torch cài riêng bởi install.py (chọn bản CUDA hay CPU theo máy) -> không ghi ở đây để pip không kéo bản sai
+dependencies = [
+  "transformers>=4.45,<6",
+  "opencv-python-headless>=4.9",
+  "imagehash>=4.3",
+  "pillow>=10.0",
+  "numpy>=1.26,<3",
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "python-multipart>=0.0.9",
+]
+# Tất cả thành phần đều Apache 2.0 / MIT / BSD (dùng thương mại được). Không dùng Ultralytics (AGPL).
+
+[project.scripts]
+autolabel = "autolabel.cli:main"
+autolabel-web = "autolabel.web.app:main"
+autolabel-check = "autolabel.device:main"
+
+[tool.setuptools.packages.find]
+include = ["autolabel*"]
+
+[tool.setuptools.package-data]
+autolabel = ["profiles/*.json", "web/static/*"]

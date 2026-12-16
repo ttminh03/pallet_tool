@@ -1,0 +1,20 @@
+{
+  "name": "pallet",
+  "description": "Pallet nhựa xanh trước càng xe nâng, 6 keypoint chân pallet (mặc định, đã chỉnh trên dữ liệu thật)",
+  "detector": {"type": "grounding-dino", "model": "IDEA-Research/grounding-dino-base",
+               "prompt": "pallet under the box", "det_thr": 0.20},
+  "embedder": {"model": "facebook/dinov2-small"},
+  "thresholds": {"sim_thr": 0.55, "easy_sim": 0.70, "easy_det": 0.35, "easy_deg": 5.0, "refine_pad": 0.08},
+  "legs": true,
+  "track": true,
+  "classes": {
+    "categories": [
+      {"id": 0, "name": "pallet", "supercategory": "none"},
+      {"id": 1, "name": "p1", "supercategory": "pallet",
+       "keypoints": ["p0", "p1", "p2", "p3", "p4", "p5"],
+       "skeleton": [[1, 2], [2, 3], [3, 4], [5, 6], [3, 5]]}
+    ],
+    "kp_cat_id": 1
+  },
+  "template": [[0.103, 0.785], [0.103, 0.21], [0.515, 0.21], [0.515, 0.785], [0.941, 0.21], [0.941, 0.785]]
+}

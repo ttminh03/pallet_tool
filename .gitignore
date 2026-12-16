@@ -1,0 +1,12 @@
+# môi trường Python: mỗi máy tự tạo bằng install.py (venv không chuyển chỗ được)
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+# dữ liệu / kết quả chạy: để ngoài repo
+webapp_data/
+out_*/
+*.zip

@@ -1,0 +1,6 @@
+{
+  "name": "pallet-fast",
+  "description": "Như 'pallet' nhưng detector bản tiny: nhẹ, nhanh hơn ~2 lần, hợp máy yếu / chạy CPU (kém chính xác hơn chút)",
+  "extends": "pallet",
+  "detector": {"model": "IDEA-Research/grounding-dino-tiny"}
+}

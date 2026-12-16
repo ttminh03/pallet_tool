@@ -1,0 +1,4 @@
+# file .bat phải giữ xuống dòng CRLF để cmd.exe chạy đúng
+*.bat text eol=crlf
+*.sh text eol=lf
+*.py text eol=lf

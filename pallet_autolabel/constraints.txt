@@ -1,0 +1,11 @@
+# Phiên bản đã kiểm tra chạy ổn (2026-12-16, Linux, GTX 1660 Ti). install.py cài theo file này.
+transformers==5.20.2
+tokenizers==0.23.3
+safetensors==0.8.0
+ImageHash==5.0.3
+numpy==2.2.6
+pillow==12.3.0
+fastapi==0.162.5
+uvicorn==0.54.0
+python-multipart==0.0.32
+opencv-python-headless==5.1.0.95
